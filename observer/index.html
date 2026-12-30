@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Ocean Becoming · 观察站</title>
+    <link rel="icon" href="/wave.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <section id="login" hidden>
+      <div class="intro">
+        <canvas></canvas>
+        <div>
+          <img src="/wave.svg" width="54" alt="" />
+          <h1>Ocean Becoming</h1>
+          <p>No predefined purpose. Continuous becoming.</p>
+        </div>
+      </div>
+      <form id="auth">
+        <div class="overline">OBSERVER &nbsp; / &nbsp; 01</div>
+        <h2>进入观察站</h2>
+        <p>使用本地管理员口令或只读口令登录。</p>
+        <input
+          type="password"
+          placeholder="访问口令"
+          autocomplete="current-password"
+          required
+        /><button class="primary">进入观察站　→</button
+        ><small
+          >首次启动后，管理员口令保存在项目的
+          <code>data/admin.token</code> 中。</small
+        >
+      </form>
+    </section>
+    <div id="shell" hidden>
+      <aside>
+        <div class="brand"><img src="/wave.svg" alt="" />Ocean Becoming</div>
+        <nav></nav>
+        <footer>
+          <div id="conn">连接中</div>
+          <button id="logout">退出登录</button>
+        </footer>
+      </aside>
+      <main>
+        <header>
+          <h2 id="title"></h2>
+          <div class="actions">
+            <span id="mode"></span><span id="state"></span>
+            <div id="controls"></div>
+          </div>
+        </header>
+        <div id="error" hidden></div>
+        <div id="view"></div>
+      </main>
+    </div>
+    <dialog id="details">
+      <form method="dialog"><button>关闭 ×</button></form>
+      <article></article>
+    </dialog>
+    <div id="toast" hidden></div>
+  </body>
+</html>

@@ -1,0 +1,35 @@
+# 首次启动使用离线演示。真实服务请复制到 config.local.yaml 后编辑。
+model:
+  provider: demo  # demo | openai
+  base_url: https://api.openai.com/v1
+  name: ocean-demo
+  input_per_million: null
+  output_per_million: null
+  context: 32768
+  output: 1536
+  stream_usage: true
+embedding:
+  provider: local  # local (离线字符特征) | openai (语义向量)
+  base_url: https://api.openai.com/v1
+  name: char-v1
+  input_per_million: null
+search:
+  provider: disabled  # disabled | tavily | generic
+  url: https://api.tavily.com/search
+  per_request: null
+limits:
+  daily_usd: 2
+  requests_per_minute: 30
+  daily_requests: 2000
+  searches_per_day: 20
+  cycle_seconds: 90
+  tools: 6
+  model_calls: 7
+  retries: 2
+  messages: 4
+  max_db_mb: 512
+senders:
+  human_001:
+    name: Creator
+    type: human
+    token_env: OCEAN_CREATOR_TOKEN
