@@ -1,6 +1,5 @@
 import asyncio
 import json
-import os
 import random
 from datetime import UTC, datetime, timedelta
 
@@ -81,7 +80,7 @@ class Services:
             )
 
     def headers(self, kind):
-        key = os.getenv("OCEAN_" + kind + "_KEY")
+        key = self.cfg.key(kind)
         return {"Authorization": "Bearer " + key} if key else {}
 
     def check(self, r):

@@ -115,6 +115,11 @@ const tabs = [
     "M12 13a5 5 0 1 0 0-10 5 5 0 1 0 0 10M4 21a8 6 0 0 1 16 0",
   ],
   ["messages", "交流记录", "M3 4h18v13H9l-6 4zM7 9h10M7 13h6"],
+  [
+    "settings",
+    "模型设置",
+    "M12 3l9 5v9l-9 5-9-5V8zM3 8l9 5 9-5M12 13v9M7.5 5.5l9 5",
+  ],
   ["control", "运行控制", "M4 7h8m4 0h4M4 17h4m4 0h8M12 5h4v4h-4zM8 15h4v4H8z"],
 ];
 $("nav").innerHTML = tabs
@@ -154,6 +159,8 @@ const phases = {
 };
 async function refresh() {
   s = await api("runtime");
+  $('nav button[data-tab="settings"]').hidden = s.role !== "admin";
+  if (tab === "settings") updateSettingsActions();
   $("#mode").textContent = s.provider === "demo" ? "离线演示" : s.model;
   $("#state").textContent =
     s.desired !== s.status ? "正在结束本轮" : states[s.status];
@@ -755,14 +762,24 @@ async function control() {
 async function route() {
   $("#details").close();
   const [key, id] = location.hash.slice(1).split("/");
-  const item = tabs.find((x) => x[0] === key) || tabs[0];
+  const item =
+    tabs.find(
+      (x) => x[0] === key && (key !== "settings" || s.role === "admin"),
+    ) || tabs[0];
   tab = item[0];
   $("#title").textContent = item[1];
   document
     .querySelectorAll("nav button")
     .forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  if (window.matchMedia("(max-width:1000px)").matches) {
+    $("nav button.active")?.scrollIntoView({
+      block: "nearest",
+      inline: "center",
+    });
+  }
   $("#view").innerHTML = "";
   if (tab === "run") home();
+  if (tab === "settings") await settingsView();
   if (tab === "memory") await memoryView();
   if (tab === "messages") await messages();
   if (tab === "control") await control();

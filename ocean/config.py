@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 import yaml
 from dotenv import load_dotenv
-from pydantic import BaseModel, ConfigDict, Field, PositiveInt
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, PrivateAttr, SecretStr
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -66,6 +66,17 @@ class Settings(Strict):
     limits: Limits
     senders: dict[str, Sender]
 
+    _keys: dict[str, SecretStr] = PrivateAttr(default_factory=dict)
+
+    def key(self, name):
+        name = name.lower()
+        if name in self._keys:
+            return self._keys[name].get_secret_value()
+        return os.getenv(f"OCEAN_{name.upper()}_KEY", "")
+
+    def set_key(self, name, value):
+        self._keys[name.lower()] = SecretStr(value)
+
     @classmethod
     def read(cls):
         load_dotenv(ROOT / ".env")
@@ -74,26 +85,41 @@ class Settings(Strict):
             path = ROOT / "config.yaml"
         return cls.model_validate(yaml.safe_load(path.read_text()))
 
-    def validate_services(self):
+    def validate_services(self, only=None):
+        if only in (None, "model") and self.model.output >= self.model.context:
+            raise ValueError("输出上限须小于上下文窗口")
         for service, key in [
             (self.model, "MODEL"),
             (self.embedding, "EMBEDDING"),
             (self.search, "SEARCH"),
         ]:
-            if service.provider in ("demo", "local", "disabled"):
+            if only and key.lower() != only:
                 continue
-            url = urlsplit(service.url if key == "SEARCH" else service.base_url)
+            if key != "SEARCH" and not service.name.strip():
+                raise ValueError("请填写模型名称")
+            address = service.url if key == "SEARCH" else service.base_url
+            if service.provider in ("demo", "local", "disabled") and not address:
+                continue
+            try:
+                url = urlsplit(address)
+                _ = url.port
+            except ValueError:
+                raise ValueError("请检查服务地址与端口") from None
             local = url.hostname in ("localhost", "127.0.0.1", "::1")
             if (
                 not url.hostname
-                or url.username
+                or url.username is not None
+                or any(c.isspace() for c in address)
+                or "\\" in address
                 or url.query
                 or url.fragment
                 or not (url.scheme == "https" or local and url.scheme == "http")
             ):
                 raise ValueError(f"{key} 地址须为 HTTPS 或本地 HTTP，不能含凭据或查询参数")
-            if not local and not os.getenv("OCEAN_" + key + "_KEY"):
-                raise ValueError(f"缺少 OCEAN_{key}_KEY")
+            if service.provider in ("demo", "local", "disabled"):
+                continue
+            if not local and not self.key(key):
+                raise ValueError("请填写 API Key。服务地址变更后需要重新输入密钥")
             if (service.per_request if key == "SEARCH" else service.input_per_million) is None or (
                 key == "MODEL" and self.model.output_per_million is None
             ):

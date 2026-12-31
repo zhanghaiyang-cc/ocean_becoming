@@ -11,6 +11,7 @@ from filelock import FileLock
 
 from .config import ROOT, Settings
 from .runtime import Runtime
+from .settings import Preferences
 from .store import Store
 
 
@@ -52,7 +53,8 @@ async def main():
             if args.action == "verify":
                 print("完整性检查通过，检查点", db.head()["id"])
                 return
-            cfg.validate_services()
+            cfg = Preferences(folder, cfg).cfg
+            cfg.validate_services(only="embedding")
             async with httpx.AsyncClient(trust_env=False, timeout=30) as client:
                 memory = Runtime(cfg, db, client).memory
                 if args.reset:

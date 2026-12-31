@@ -655,3 +655,203 @@ dialog form {
 .md pre {
   overflow: auto;
 }
+#cfg-tabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--line);
+  overflow: auto;
+}
+#cfg-tabs button {
+  background: none;
+  border: 0;
+  white-space: nowrap;
+  color: var(--muted);
+  border-radius: 0;
+  padding: 7px 4px 13px;
+  border-bottom: 2px solid transparent;
+}
+#cfg-tabs button[aria-pressed="true"] {
+  color: var(--teal);
+  border-color: var(--teal);
+  font-weight: 650;
+}
+.cfg-grid {
+  grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr);
+}
+.cfg-grid > div {
+  min-width: 0;
+}
+.provider {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--paper);
+  border-radius: 9px;
+  padding: 4px;
+}
+.provider label {
+  flex: 1;
+  position: relative;
+  cursor: pointer;
+  min-width: 0;
+}
+.provider span {
+  display: block;
+  padding: 8px 2px;
+  text-align: center;
+  color: var(--muted);
+  border-radius: 7px;
+}
+.provider input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+  width: 100%;
+}
+.provider input:checked + span {
+  color: var(--teal);
+  font-weight: 600;
+  background: white;
+  box-shadow: 0 1px 4px #132d3826;
+}
+.provider input:focus-visible + span {
+  outline: 2px solid var(--teal);
+}
+.cfg-fields {
+  padding: 0;
+  margin: 18px 0 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  border: none;
+  min-width: 0;
+}
+.cfg-wide {
+  grid-column: 1/-1;
+}
+.cfg-field {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 550;
+  min-width: 0;
+}
+.cfg-field input,
+.cfg-field select {
+  font-size: 14px;
+  font-weight: 400;
+  width: 100%;
+  min-width: 0;
+}
+.cfg-field input::placeholder {
+  color: #8c9ca2;
+}
+.cfg-check {
+  align-self: center;
+}
+.cfg-row,
+.cfg-buttons,
+.cfg-pricing,
+.key-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cfg-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.cfg-row:first-child {
+  padding-top: 0;
+}
+.cfg-row:last-child {
+  border: 0;
+  padding-bottom: 0;
+}
+.cfg-row strong {
+  font-size: 13px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.cfg-buttons,
+.cfg-pricing {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.cfg-pricing {
+  margin-top: 0;
+}
+.cfg-pricing h3 {
+  font-size: 14px;
+}
+.cfg-buttons .link {
+  font-size: 13px;
+}
+.cfg-buttons .actions {
+  margin-left: auto;
+}
+.key-info {
+  margin-top: -10px;
+  font-size: 12px;
+}
+.cfg-help {
+  padding: 8px 16px;
+}
+.cfg-help h3 {
+  font-size: 14px;
+}
+.cfg-help p,
+#cfg-offline {
+  margin-top: 12px;
+  line-height: 1.85;
+  font-size: 13px;
+}
+#cfg-result,
+#settings-pause {
+  margin-top: 16px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+#cfg-result.ok {
+  color: var(--teal);
+  background: #e6f5f3;
+}
+#cfg-result.bad,
+#settings-pause {
+  color: #984324;
+  background: #fff0e7;
+}
+@media (max-width: 760px) {
+  .cfg-grid {
+    grid-template-columns: 1fr;
+  }
+  #cfg-tabs {
+    gap: 14px;
+  }
+  #cfg-tabs button {
+    font-size: 13px;
+  }
+  .cfg-fields {
+    gap: 12px;
+  }
+  .provider span {
+    font-size: 13px;
+  }
+  .cfg-buttons {
+    gap: 14px;
+  }
+  .cfg-buttons .actions {
+    font-size: 12px;
+  }
+  .cfg-buttons .actions button {
+    padding: 8px;
+  }
+  .cfg-grid .card .pad {
+    padding: 16px;
+  }
+}

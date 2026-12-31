@@ -47,6 +47,9 @@ flowchart LR
 
 | 方法与路径 | 参数和结果 |
 |---|---|
+| GET /settings | 仅开发者可读取当前服务配置、密钥是否存在和设置版本 revision |
+| POST /settings/test | 对指定分类发一条固定测试请求，不启动轮次。按当前预算与表单费率记账 |
+| POST /settings | 提交 section、revision、values 和可选 api_key 或 clear_key。仅在无活跃循环时应用，设置版本冲突返回 409 |
 | GET /runtime | 状态、运行意图、阶段、时间、当前模型、版本、预算和统计 |
 | POST /runtime/{action} | start、pause、resume、stop。暂停等待本轮结束，停止撤销未提交修改 |
 | GET /events | SSE。使用 Last-Event-ID 或 after 从持久化序号继续 |

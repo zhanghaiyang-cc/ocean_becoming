@@ -165,6 +165,11 @@ class Runtime:
         self.stopping = False
         self.searched = False
 
+    def configure(self, cfg):
+        self.cfg = cfg
+        self.services = Services(cfg, self.db, self.services.client)
+        self.memory = Memory(self.services)
+
     def uptime(self):
         return self.db.state()["uptime"] + (
             time.monotonic() - self.tick if self.tick is not None else 0

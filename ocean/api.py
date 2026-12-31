@@ -21,6 +21,7 @@ from .config import ROOT, Settings
 from .results import OUTPUT
 from .runtime import Runtime
 from .services import Budget, Retry, ServiceError
+from .settings import Edit, Preferences
 from .store import Conflict, Store, decode, js, uid
 from .tools import TOOLS, Body, Input, Search, Short, links
 
@@ -68,11 +69,11 @@ def app_factory(cfg=None, path=None, transport=None):
     sessions = {}
     keys = {}
     previews = {}
-    db = rt = None
+    db = rt = prefs = None
 
     @asynccontextmanager
     async def lifespan(app):
-        nonlocal db, rt
+        nonlocal db, rt, prefs, cfg
         with FileLock(directory / "runtime.lock", timeout=0):
             admin = os.getenv("OCEAN_ADMIN_TOKEN")
             if not admin:
@@ -92,6 +93,8 @@ def app_factory(cfg=None, path=None, transport=None):
                     if key in keys or len(key) < 16:
                         raise ValueError("凭据须不同且至少 16 位")
                     keys[key] = role
+            prefs = Preferences(directory, cfg)
+            cfg = prefs.cfg
             db = Store(directory / "state.db")
             async with httpx.AsyncClient(
                 transport=transport, timeout=30, trust_env=False
@@ -134,6 +137,8 @@ def app_factory(cfg=None, path=None, transport=None):
                 and request.headers.get("x-ocean") != "1"
             ):
                 return JSONResponse({"detail": "缺少同源请求标识"}, 403)
+            if url.startswith("/api/settings") and role != "admin":
+                return JSONResponse({"detail": "需要开发者权限"}, 403)
             if role.startswith("sender:") and url not in ("/api/messages", "/api/identities"):
                 return JSONResponse({"detail": "仅允许访问自己的信箱"}, 403)
             if (
@@ -189,6 +194,25 @@ def app_factory(cfg=None, path=None, transport=None):
         r = JSONResponse({})
         r.delete_cookie("ocean")
         return r
+
+    @app.get("/api/settings")
+    async def read_settings():
+        return prefs.public()
+
+    @app.post("/api/settings/test")
+    async def test_settings(edit: Edit):
+        return {"message": await prefs.probe(edit, rt)}
+
+    @app.post("/api/settings")
+    async def save_settings(edit: Edit):
+        nonlocal cfg
+        if rt.stopping or (rt.task and not rt.task.done()) or db.state()["desired"] == "Running":
+            raise Conflict("请先暂停或停止运行，等待本轮结束再保存")
+        cfg = prefs.save(edit)
+        rt.configure(cfg)
+        with db.db:
+            db.event("settings.updated", {"section": edit.section})
+        return prefs.public()
 
     @app.get("/api/tools")
     async def schemas():
