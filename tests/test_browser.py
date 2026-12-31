@@ -30,7 +30,12 @@ def test_observer(tmp_path):
     db.db.close()
     proc = subprocess.Popen(
         [sys.executable, "main.py"],
-        env=dict(os.environ, OCEAN_DATA=str(tmp_path), OCEAN_PORT=str(port)),
+        env=dict(
+            os.environ,
+            OCEAN_DATA=str(tmp_path),
+            OCEAN_PORT=str(port),
+            DASHSCOPE_API_KEY="test-only",
+        ),
     )
     try:
         with httpx.Client(trust_env=False) as client:
@@ -68,6 +73,21 @@ def test_observer(tmp_path):
             page.check("[name=forget]")
             page.click("#settings-save")
             page.wait_for_selector("#cfg-summary :text('离线演示')")
+            page.click("button[data-section=search]")
+            page.click("input[value=bailian]")
+            assert page.locator("[name=url]").input_value().endswith("/EnhancedSearch/mcp")
+            assert not page.is_editable("[name=url]")
+            assert not page.is_visible("[name=api_key]")
+            page.fill("[name=per_request]", "0.005")
+            page.click("#settings-save")
+            page.wait_for_selector("#cfg-summary :text('百炼增强搜索')")
+            page.click("input[value=generic]")
+            assert page.is_editable("[name=url]") and not page.input_value("[name=url]")
+            assert page.is_visible("[name=api_key]") and not page.input_value("[name=api_key]")
+            page.click("#reset-section")
+            page.click("input[value=disabled]")
+            page.click("#settings-save")
+            page.wait_for_selector("#cfg-summary :text('关闭')")
             page.click("button[data-section=limits]")
             page.fill("[name=daily_usd]", "1.5")
             page.click("#settings-save")

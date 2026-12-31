@@ -14,7 +14,7 @@ embedding:
   name: char-v1
   input_per_million: null
 search:
-  provider: disabled  # disabled | tavily | generic
+  provider: disabled  # disabled | tavily | generic | bailian
   url: https://api.tavily.com/search
   per_request: null
 limits:

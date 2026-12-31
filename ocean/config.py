@@ -7,6 +7,8 @@ import yaml
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, PrivateAttr, SecretStr
 
+from . import enhanced_search
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -35,7 +37,7 @@ class Embedding(Service):
 
 
 class Search(Strict):
-    provider: Literal["disabled", "tavily", "generic"]
+    provider: Literal["disabled", "tavily", "generic", "bailian"]
     url: str
     per_request: float | None = Field(None, ge=0)
 
@@ -70,6 +72,8 @@ class Settings(Strict):
 
     def key(self, name):
         name = name.lower()
+        if name == "search" and self.search.provider == "bailian":
+            return enhanced_search.api_key() if self.search.url == enhanced_search.URL else ""
         if name in self._keys:
             return self._keys[name].get_secret_value()
         return os.getenv(f"OCEAN_{name.upper()}_KEY", "")
@@ -116,9 +120,17 @@ class Settings(Strict):
                 or not (url.scheme == "https" or local and url.scheme == "http")
             ):
                 raise ValueError(f"{key} 地址须为 HTTPS 或本地 HTTP，不能含凭据或查询参数")
+            if (
+                key == "SEARCH"
+                and service.provider not in ("bailian", "disabled")
+                and address.rstrip("/") == enhanced_search.URL
+            ):
+                raise ValueError("该地址是百炼增强搜索 MCP 端点，请把服务类型选为「百炼增强搜索」")
             if service.provider in ("demo", "local", "disabled"):
                 continue
-            if not local and not self.key(key):
+            if (not local or service.provider == "bailian") and not self.key(key):
+                if service.provider == "bailian":
+                    raise ValueError("请检查百炼增强搜索地址、DASHSCOPE_API_KEY 或本机 MCP 配置")
                 raise ValueError("请填写 API Key。服务地址变更后需要重新输入密钥")
             if (service.per_request if key == "SEARCH" else service.input_per_million) is None or (
                 key == "MODEL" and self.model.output_per_million is None

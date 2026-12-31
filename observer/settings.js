@@ -8,7 +8,12 @@ const sections = {
 const adapters = {
   model: { demo: "离线演示", openai: "OpenAI 兼容" },
   embedding: { local: "本地字符索引", openai: "OpenAI 兼容" },
-  search: { disabled: "关闭", tavily: "Tavily", generic: "自定义搜索" },
+  search: {
+    disabled: "关闭",
+    bailian: "百炼增强搜索",
+    tavily: "Tavily",
+    generic: "自定义搜索",
+  },
 };
 const limits = [
   ["daily_usd", "每日费用上限（美元）", 0.000001],
@@ -72,7 +77,7 @@ async function settingsView() {
   let dirty = false;
   function show(section) {
     const values = data.values[section],
-      hasKey = data.configured[section],
+      hasKey = data.configured[section] && values.provider !== "bailian",
       isModel = section === "model",
       isSearch = section === "search",
       isLimits = section === "limits";
@@ -270,6 +275,26 @@ async function settingsView() {
         ["ocean-demo", "char-v1"].includes(els.name.value)
       )
         els.name.value = "";
+      if (isSearch) {
+        const bailian = els.provider.value === "bailian";
+        if (bailian !== els.url.readOnly) {
+          els.url.value = bailian
+            ? data.enhanced_search_url
+            : values.url === data.enhanced_search_url
+              ? ""
+              : values.url;
+          els.url.readOnly = bailian;
+          els.api_key.value = "";
+          if (els.clear_key) els.clear_key.checked = false;
+        }
+        els.api_key.closest("label").hidden = bailian;
+        if (els.clear_key) els.clear_key.closest("label").hidden = bailian;
+        if (bailian) {
+          $("#key-note").textContent =
+            "通过 MCP 直连百炼，使用本机 DASHSCOPE_API_KEY 或全局 MCP 配置中的百炼凭据。";
+          return;
+        }
+      }
       const changed =
         els[address].value.trim().replace(/\/+$/, "") !==
         values[address].replace(/\/+$/, "");

@@ -12,6 +12,7 @@ from typing import Literal
 import httpx
 from pydantic import Field, SecretStr, ValidationError
 
+from . import enhanced_search
 from .config import Embedding, Limits, Model, Search, Strict
 from .memory import Memory
 from .services import Budget, Retry, ServiceError, Services
@@ -52,6 +53,7 @@ class Preferences:
     def public(self):
         return {
             "revision": self.revision,
+            "enhanced_search_url": enhanced_search.URL,
             "values": self.cfg.model_dump(include=set(SECTIONS)),
             "configured": {k: bool(self.cfg.key(k)) for k in SECTIONS if k != "limits"},
         }
@@ -67,7 +69,12 @@ class Preferences:
             field = exc.errors()[0]["loc"][0]
             raise ValueError(f"请检查字段 {field} 的值和范围") from None
         record = {"values": section.model_dump()}
-        if name != "limits":
+        if name == "search" and section.provider == "bailian":
+            if edit.api_key or edit.clear_key:
+                raise ValueError("百炼增强搜索使用全局 MCP 凭据")
+            cfg.set_key(name, "")
+            record["key"] = ""
+        elif name != "limits":
             key = edit.api_key.get_secret_value().strip() if edit.api_key else ""
             if key and (not key.isascii() or not key.isprintable() or " " in key):
                 raise ValueError("API Key 不得包含空格、换行或非 ASCII 字符")

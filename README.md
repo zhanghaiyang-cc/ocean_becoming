@@ -56,7 +56,7 @@ cp -n .env.example .env
 | model | provider 改为 openai，base_url 指向兼容服务根路径，例如以 /v1 结尾。name 使用实际模型 ID，密钥填入 OCEAN_MODEL_KEY。必须支持 Chat Completions、流式输出与函数调用。 |
 | model.context / output | 按服务的上下文窗口、输出上限填写。输出参数默认 max_tokens，如有需要可加入 output_field: max_completion_tokens。若不支持 stream_options，将 stream_usage 设为 false。 |
 | embedding | provider 改为 openai，填写独立的 base_url、name、input_per_million 和 OCEAN_EMBEDDING_KEY。接口需支持批量 /embeddings。更换模型会建立独立索引。 |
-| search | provider 选 tavily 或 generic，填写 url、per_request 和 OCEAN_SEARCH_KEY。发送 Bearer 认证的 JSON POST，请求包含 query 和 max_results，预期返回 results 数组。每项含 title、url、content 或 snippet。不会自动访问结果链接。 |
+| search | 百炼增强搜索见下文。其他服务选 tavily 或 generic，填写 url、per_request 和 OCEAN_SEARCH_KEY。发送 Bearer 认证的 JSON POST，请求包含 query 和 max_results，预期返回 results 数组。每项含 title、url、content 或 snippet。不会自动访问结果链接。 |
 | limits | 默认单轮 90 秒、6 次工具、7 次模型请求、2 次故障重试。重试共用本轮额度。默认每分钟 30 次、每天 2,000 次服务调用，搜索每天 20 次且每轮最多一次，日费用上限 2 美元，数据库软上限 512 MiB。 |
 | senders | 每个身份指定 name、type 和 token_env。后者是独立令牌的环境变量名。默认 human_001 映射 OCEAN_CREATOR_TOKEN。 |
 | 访问与路径 | OCEAN_ADMIN_TOKEN 控制开发者权限。OCEAN_VIEWER_TOKEN 允许只读研究访问。各角色口令应随机、互不相同且至少 16 位。OCEAN_PORT 默认 8765。OCEAN_DATA 默认 data。 |
@@ -64,6 +64,22 @@ cp -n .env.example .env
 **先填写真实费率。** 推理输入、输出和嵌入输入单价按每百万 Token 的美元数填写。搜索按每次请求美元数填写。未填写的在线费率会阻止启动。确实免费的本地兼容服务可填写 0，回环地址允许 HTTP 和空密钥。远端仅允许 HTTPS，适配器在根路径后添加 /chat/completions 或 /embeddings。
 
 费用按 UTC 自然日限制。发请求前按配置上界预留，已返回的用量按配置单价结算。缺少服务商用量或进程中断时保留估算或待核对金额。停止、重试和回退都不会撤销已经产生的外部调用。**本地限额依赖价格与服务返回值，请同时在服务商侧设置硬额度。**
+
+### 百炼联网搜索增强版
+
+在「模型设置 → 网络搜索」选择「百炼增强搜索」，填写每次搜索的美元预算单价，测试连接后保存。也可以在 YAML 的 search 下设置 `provider: bailian`、下方的 `url` 和 `per_request`。搜索按一次工具调用计入限额，单价用于本地估算，实际扣费和免费额度以百炼账单为准。
+
+密钥优先读取 `DASHSCOPE_API_KEY`（须是百炼通用 `sk-` 或工作空间的 `sk-ws-` Key，`sk-sp-` 开头的 Token Plan 专属 Key 仅用于模型调用，调用此 MCP 会返回 401）。要复用百炼 CLI 已登录账户的普通 API Key，在 `~/.config/ocean-becoming/mcp.toml` 写入以下配置，按 `bl config show` 的 `config_file` 修改路径。该文件只引用密钥位置，切换或关闭搜索不修改百炼凭据。
+
+```toml
+[mcp_servers.EnhancedSearch]
+type = "streamable-http"
+url = "https://dashscope.aliyuncs.com/api/v1/mcps/EnhancedSearch/mcp"
+bearer_token_env_var = "DASHSCOPE_API_KEY"
+api_key_file = "~/.bailian/config.json"
+```
+
+Ocean 的 `web_search` 直接通过 MCP 调用 `search_pro`，仅向固定端点发送 Bearer 凭据和公开搜索词，无需启动 CLI。关键词至少 2 个字符，默认返回 3 条，最多 5 条。网页摘要和来源会进入本轮工具结果和原始经历。离线 demo 不会主动调用工具。
 
 ## 身份与交流
 

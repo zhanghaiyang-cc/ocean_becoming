@@ -80,7 +80,11 @@ class Send(Input):
 
 # The output contract is included alongside the input schema for each tool.
 TOOLS = {
-    "web_search": (Web, "只读搜索", "items[{title,url,source,snippet,fetched_at}],event_id"),
+    "web_search": (
+        Web,
+        "联网搜索公开网页，每轮最多一次。用至少两个字符的公开关键词，勿发送隐私",
+        "items[{title,url,source,snippet,fetched_at}],event_id",
+    ),
     "search_memory": (
         Search,
         "按词义、类型或时间检索",

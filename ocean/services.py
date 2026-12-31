@@ -3,6 +3,7 @@ import json
 import random
 from datetime import UTC, datetime, timedelta
 
+from . import enhanced_search
 from .store import now, uid
 
 
@@ -89,6 +90,13 @@ class Services:
         if not r.is_success:
             raise ServiceError(f"服务返回 {r.status_code}，请检查配置")
 
+    def mcp_check(self, r):
+        if r.status_code == 401:
+            raise ServiceError(
+                "百炼拒绝了该 API Key（401），请确认使用的是百炼通用或工作空间 Key，而非 sk-sp- 前缀的 Token Plan Key"
+            )
+        self.check(r)
+
     async def post(self, kind, provider, url, body, amount, turn):
         rid = await self.reserve(kind, provider, amount, turn)
         try:
@@ -117,9 +125,29 @@ class Services:
         s = self.cfg.search
         if s.provider == "disabled":
             raise ValueError("搜索服务未启用")
-        r = await self.post(
-            "search", s.provider, s.url, {"query": query, "max_results": limit}, s.per_request, turn
-        )
+        if s.provider == "bailian":
+            if len(query) < 2:
+                raise ValueError("百炼搜索关键词至少需要两个字符")
+            key = self.cfg.key("search")
+            if not key:
+                raise ValueError("请检查百炼 API Key 或本机 MCP 配置")
+            rid = await self.reserve("search", s.provider, s.per_request, turn)
+            try:
+                results = await enhanced_search.search(self.client, key, query, self.mcp_check)
+            except BaseException:
+                self.settle(rid, s.per_request, state="unknown")
+                raise
+            self.settle(rid, s.per_request)
+        else:
+            r = await self.post(
+                "search",
+                s.provider,
+                s.url,
+                {"query": query, "max_results": limit},
+                s.per_request,
+                turn,
+            )
+            results = r["results"]
         return [
             dict(
                 title=str(i.get("title", ""))[:200],
@@ -128,7 +156,7 @@ class Services:
                 snippet=str(i.get("content", i.get("snippet", "")))[:600],
                 fetched_at=now(),
             )
-            for i in r["results"][:limit]
+            for i in results[:limit]
             if str(i.get("url", "")).startswith(("https://", "http://"))
         ]
 
