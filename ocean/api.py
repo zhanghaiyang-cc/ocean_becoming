@@ -300,8 +300,13 @@ def app_factory(cfg=None, path=None, transport=None):
             sender = role[7:]
         return db.all(
             """select * from (select id,sender,content,received as time,processed,'in' direction,null reply_to,
-            exists(select 1 from outbox where reply_to=inbox.id) replied from inbox union all
-            select id,recipient,content,created,cycle,'out',reply_to,0 from outbox)
+            exists(select 1 from outbox where reply_to=inbox.id) replied, 'incoming' as kind
+            from inbox union all
+            select id,recipient,content,created,cycle,'out',reply_to,0,
+            case when reply_to is not null then 'reply'
+                 when exists(select 1 from inbox where processed=o.cycle and sender=o.recipient)
+                 then 'standalone' else 'proactive' end
+            from outbox o)
             where (?='' or sender=?) order by time desc, id desc limit 50 offset ?""",
             sender,
             sender,

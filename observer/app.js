@@ -131,6 +131,9 @@ $("nav").innerHTML = tabs
       d +
       '"/></svg>' +
       t +
+      (k === "messages"
+        ? '<span id="mail-badge" class="mail-badge" hidden>新消息</span>'
+        : "") +
       "</button>",
   )
   .join("");
@@ -159,6 +162,7 @@ const phases = {
 };
 async function refresh() {
   s = await api("runtime");
+  updateMailBadge();
   $('nav button[data-tab="settings"]').hidden = s.role !== "admin";
   if (tab === "settings") updateSettingsActions();
   $("#mode").textContent = s.provider === "demo" ? "离线演示" : s.model;
@@ -234,6 +238,7 @@ const labels = {
   "tool.completed": "工具结果",
   "message.received": "收到消息",
   "message.read": "已读取消息",
+  "message.sent": "Ocean 已发信",
   "search.results": "搜索结果",
   "memory.recalled": "记忆召回",
   "runtime.running": "开始运行",
@@ -280,6 +285,8 @@ function feed() {
             " 秒 · 保存 " +
             p.saved +
             " 条记忆";
+        if (r.kind === "message.sent")
+          txt = "收件人 · " + p.recipient_id;
         if (r.kind === "memory.recalled")
           txt = "召回 " + p.ids.length + " 条长期记忆";
         return (
@@ -556,8 +563,37 @@ async function wikiView(id) {
   $("#archive").onchange = () => load(id);
   await load(id);
 }
+// Keep the read marker local to this browser, role and Ocean instance.
+let seenCycle = 0;
+function updateMailBadge(displayed = 0) {
+  const key = "ocean.mail." + s.individual + "." + s.role;
+  try {
+    seenCycle = Math.max(seenCycle, Number(localStorage.getItem(key)) || 0);
+    if (displayed > seenCycle) {
+      seenCycle = displayed;
+      localStorage.setItem(key, String(displayed));
+    }
+  } catch {
+    seenCycle = Math.max(seenCycle, displayed);
+  }
+  $("#mail-badge").hidden = !(s.last_sent_cycle > seenCycle);
+}
+document.addEventListener("visibilitychange", () => {
+  if (tab === "messages" && !document.hidden) window.updateMessages?.();
+});
+function messageRow(m) {
+  const outgoing = m.direction === "out";
+  const label = outgoing
+    ? { proactive: "主动发信", reply: "回复", standalone: "独立消息" }[m.kind] || "已发布"
+    : !m.processed ? "待处理" : m.replied ? "已回复" : "已处理未回复";
+  const who = identities.find((i) => i.id === m.sender)?.name || m.sender;
+  const sender = outgoing ? "Ocean → " + who : who + " → Ocean";
+  const cycle = m.processed ? " · " + button("cycle", "#" + m.processed, m.processed) : "";
+  return `<div class="entry mail${outgoing ? " outgoing" : ""}">
+    <small><span class="mail-label">${label}</span>${esc(sender)} · ${time(m.time)}${cycle}</small><div>${esc(m.content)}</div></div>`;
+}
 async function messages() {
-  let offset = 0;
+  let offset = 0, serial = 0;
   $("#view").innerHTML =
     (identities.length
       ? card(
@@ -580,32 +616,18 @@ async function messages() {
       : "") +
     card(
       "交流记录",
-      '<div id="thread"></div><div class="row"><button id="back">上一页</button><button id="more">下一页</button></div>',
+      '<p class="mail-hint">即使没有新来信，Ocean 也可以主动联系你。消息按最新时间排列。</p><div id="thread"></div><div class="row"><button id="back">上一页</button><button id="more">下一页</button></div>',
     );
+  const thread = $("#thread");
   async function update() {
-    let rows = await api("messages?cursor=" + offset);
-    if (!$("#thread")) return;
-    $("#thread").innerHTML =
-      rows
-        .map(
-          (m) =>
-            '<div class="entry"><small>' +
-            esc(m.direction === "in" ? m.sender : "Ocean → " + m.sender) +
-            " · " +
-            time(m.time) +
-            " · " +
-            (m.direction === "out"
-              ? "已发布"
-              : m.processed
-                ? m.replied
-                  ? "已回复"
-                  : "已处理未回复"
-                : "待处理") +
-            "</small>" +
-            esc(m.content) +
-            "</div>",
-        )
-        .join("") || empty("还没有交流记录。");
+    const request = ++serial;
+    const rows = await api("messages?cursor=" + offset);
+    if (request !== serial || thread !== $("#thread")) return;
+    thread.innerHTML = rows.map(messageRow).join("") || empty("还没有交流记录。");
+    if (!offset && !document.hidden) {
+      const latest = rows.find((m) => m.direction === "out");
+      if (latest) updateMailBadge(latest.processed);
+    }
     $("#back").disabled = !offset;
     $("#more").disabled = rows.length < 50;
   }
@@ -777,6 +799,7 @@ async function route() {
       inline: "center",
     });
   }
+  window.updateMessages = null;
   $("#view").innerHTML = "";
   if (tab === "run") home();
   if (tab === "settings") await settingsView();
@@ -897,6 +920,10 @@ async function boot() {
   };
   stream.onmessage = (e) => {
     const r = JSON.parse(e.data);
+    if (r.kind === "message.sent" && r.cycle > seenCycle) {
+      if (tab !== "messages" && !document.hidden)
+        notice("Ocean 发来了新消息，可在「交流记录」查看。");
+    }
     if (r.kind === "cycle.started") {
       s.cycle = r.cycle;
       s.count = Math.max(s.count, r.cycle);
@@ -924,7 +951,8 @@ async function boot() {
       });
     if (
       tab === "messages" &&
-      ["cycle.committed", "message.received"].includes(r.kind)
+      (r.kind === "message.received" ||
+        (r.kind === "cycle.committed" && (r.payload.sent || r.payload.received)))
     )
       window.updateMessages?.();
     if (

@@ -49,7 +49,11 @@ class Turn:
             "version": self.base["prompt"],
             "self": self.db.prompt()["body"],
             "inbox": [],
-            "authorized_recipients": list(self.cfg.senders),
+            "authorized_recipients": [
+                {"id": key, "name": who.name, "type": who.type}
+                for key, who in self.cfg.senders.items()
+            ],
+            "recent_outgoing": [],
             "previous": self.base["summary"],
             "wiki": [],
             "recent_memories": [],
@@ -79,6 +83,19 @@ class Turn:
         for m in self.inbox:
             eid = self.emit("message.read", m)
             self.raw(m["content"], "external", m["sender"], eid)
+        # Stay on the active checkpoint branch. Incoming messages always take priority.
+        for sent in self.db.all(
+            """select o.recipient as recipient_id, o.created, o.reply_to,
+                      substr(o.content,1,180) as excerpt
+               from outbox o join heads h on h.cycle=o.cycle join visible v on v.id=h.id
+               order by o.rowid desc limit 3"""
+        ):
+            if sent["recipient_id"] not in self.cfg.senders:
+                continue
+            context["recent_outgoing"].append(sent)
+            if not fits():
+                context["recent_outgoing"].pop()
+                break
         for w in self.db.wiki()[:20]:
             context["wiki"].append({k: w[k] for k in ("page_id", "title", "revision")})
             if not fits():
@@ -190,6 +207,9 @@ class Runtime:
             embedding=self.cfg.embedding.provider,
             search=self.cfg.search.provider,
             version=self.db.head()["prompt"],
+            last_sent_cycle=self.db.one(
+                "select coalesce((select cycle from outbox order by rowid desc limit 1),0) as n"
+            )["n"],
             memories=self.db.one(
                 "select count(*) n from memories m join visible v on m.head=v.id where scope='selected'"
             )["n"],

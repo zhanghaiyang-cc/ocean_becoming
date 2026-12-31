@@ -11,6 +11,8 @@ import httpx
 import pytest
 from playwright.sync_api import sync_playwright
 
+from ocean.store import Store
+
 
 @pytest.mark.skipif(os.environ.get("OCEAN_BROWSER_TEST") != "1", reason="requires local Chrome")
 def test_observer(tmp_path):
@@ -18,6 +20,14 @@ def test_observer(tmp_path):
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     url = f"http://127.0.0.1:{port}"
+    # The isolated browser starts with a committed, unsolicited message.
+    db = Store(tmp_path / "state.db")
+    with db.db:
+        db.run(
+            "insert into outbox values('test-mail','human_001',null,'你好，Creator',?,1)",
+            ("2025-01-01T00:00:00+00:00",),
+        )
+    db.db.close()
     proc = subprocess.Popen(
         [sys.executable, "main.py"],
         env=dict(os.environ, OCEAN_DATA=str(tmp_path), OCEAN_PORT=str(port)),
@@ -62,10 +72,14 @@ def test_observer(tmp_path):
             page.fill("[name=daily_usd]", "1.5")
             page.click("#settings-save")
             page.wait_for_selector("#cfg-summary :text('$1.5 / 天')")
+            page.wait_for_selector("#mail-badge")
             page.click("button[data-tab=messages]")
+            page.wait_for_selector("#thread .mail-label:text('主动发信')")
+            page.wait_for_selector("#mail-badge", state="hidden")
+            assert "你好，Creator" in page.inner_text("#thread")
             page.fill("textarea", "浏览器测试")
             page.click("#send button")
-            page.wait_for_selector("#thread .entry")
+            page.wait_for_selector("#thread .entry:has-text('浏览器测试')")
             page.click("button[data-tab=run]")
             page.click("button[data-action=start]")
             page.wait_for_selector("#feed .event")

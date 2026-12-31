@@ -75,7 +75,7 @@ class Change(Input):
 class Send(Input):
     recipient_id: Short
     content: Body
-    reply_to: Short | None = None
+    reply_to: Short | None = Field(None, description="主动发信时省略。仅回复时填原来信 ID")
 
 
 # The output contract is included alongside the input schema for each tool.
@@ -96,7 +96,11 @@ TOOLS = {
         "page_id,revision,staged,unresolved_links",
     ),
     "update_system_prompt": (Change, "仅更改自我描述，下轮生效", "change_id,staged,effective"),
-    "send_message": (Send, "在授权对象的本地信箱发布", "message_id,recipient_id,staged"),
+    "send_message": (
+        Send,
+        "主动联系授权对象或回复来信。无需等待收信，消息只投递到本地信箱",
+        "message_id,recipient_id,staged",
+    ),
 }
 
 

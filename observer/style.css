@@ -477,6 +477,36 @@ summary {
   display: block;
   margin-bottom: 5px;
 }
+.mail-badge,
+.mail-label {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.mail-badge {
+  margin-left: auto;
+  background: var(--teal);
+  color: white;
+}
+.mail-hint {
+  color: var(--muted);
+}
+.mail-label {
+  margin-right: 8px;
+  background: var(--paper);
+}
+.entry.mail {
+  white-space: normal;
+}
+.mail > div {
+  white-space: pre-wrap;
+}
+.mail.outgoing .mail-label {
+  background: #e3f4f1;
+  color: var(--teal);
+}
 .entry .row {
   margin-top: 8px;
 }

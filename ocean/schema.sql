@@ -17,6 +17,7 @@ CREATE TRIGGER IF NOT EXISTS immutable_events BEFORE UPDATE ON events BEGIN SELE
 CREATE TRIGGER IF NOT EXISTS keep_events BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT,'append only'); END;
 CREATE TABLE IF NOT EXISTS inbox(
  seq INTEGER PRIMARY KEY, id TEXT UNIQUE, sender TEXT, name TEXT, type TEXT, content TEXT, received TEXT, idem TEXT, processed INTEGER, UNIQUE(sender,idem));
+CREATE INDEX IF NOT EXISTS inbox_cycle_sender ON inbox(processed,sender);
 CREATE TABLE IF NOT EXISTS outbox(
  id TEXT PRIMARY KEY, recipient TEXT, reply_to TEXT REFERENCES inbox(id), content TEXT, created TEXT, cycle INTEGER);
 CREATE TABLE IF NOT EXISTS memories(

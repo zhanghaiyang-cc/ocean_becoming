@@ -247,6 +247,12 @@ class Store:
                     "insert into outbox values(?,?,?,?,?,?)",
                     (m["id"], m["recipient_id"], m["reply_to"], m["content"], now(), turn.id),
                 )
+                self.event(
+                    "message.sent",
+                    {"id": m["id"], "recipient_id": m["recipient_id"], "reply_to": m["reply_to"]},
+                    turn.id,
+                    turn.attempt,
+                )
             for m in turn.inbox:
                 if not self.run(
                     "update inbox set processed=? where id=? and processed is null",
@@ -265,6 +271,7 @@ class Store:
                     "version": v,
                     "seconds": round(duration, 3),
                     "sent": len(turn.out),
+                    "received": len(turn.inbox),
                     "wiki": len(turn.pages),
                     "saved": sum(m["scope"] == "selected" for m in turn.memories),
                 },
